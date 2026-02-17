@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	// bencode "github.com/jackpal/bencode-go" // Available if you need it!
 
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/decoder"
 )

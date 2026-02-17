@@ -14,6 +14,8 @@ func Decode(bencodedString string) (any, int, error) {
 		return DecodeInteger(bencodedString)
 	case utils.ListEncode:
 		return DecodeList(bencodedString)
+	case utils.DictEncode:
+		return DecodeDictionary(bencodedString)
 	default:
 		return nil, -1, errors.New("unknown encoding type")
 	}

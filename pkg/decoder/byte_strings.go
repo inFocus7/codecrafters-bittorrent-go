@@ -2,8 +2,6 @@ package decoder
 
 import (
 	"errors"
-	"fmt"
-	"os"
 	"strconv"
 	"strings"
 )
@@ -19,8 +17,6 @@ func IsByteString(bencodedString string) bool {
 // DecodeByteString decodes a bencoded byte string
 // It returns the decoded string, the offset to the next character (if any), and an error
 func DecodeByteString(bencodedString string) (string, int, error) {
-	fmt.Fprintln(os.Stderr, "decoding byte string: ", bencodedString)
-
 	splitBencodedString := strings.SplitN(bencodedString, ":", 2)
 
 	length, err := strconv.Atoi(splitBencodedString[0])
@@ -28,6 +24,9 @@ func DecodeByteString(bencodedString string) (string, int, error) {
 		return "", -1, err
 	}
 
+	if length < 0 {
+		return "", -1, errors.New("negative content length is not allowed")
+	}
 	if length > len(splitBencodedString[1]) {
 		return "", -1, errors.New("content length overflow")
 	}
