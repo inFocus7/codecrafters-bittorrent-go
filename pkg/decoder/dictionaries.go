@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 )
@@ -24,14 +25,16 @@ func DecodeDictionary(bencodedString string) (map[string]interface{}, int, error
 			return nil, -1, err
 		}
 		ptr += offset
-		// check that it's a string
-		if _, ok := key.(string); !ok {
+		// check that it's a raw message (underlying []byte for content, but unmarshals as normal string)
+		if _, ok := key.(json.RawMessage); !ok {
 			return nil, -1, errors.New("dictionary keys must be strings")
 		}
-		keys = append(keys, key.(string))
+		// cast the key to a string so it can be used as map value
+		rawKey := key.(json.RawMessage)
+		keyStr := string(rawKey[1 : len(rawKey)-1]) // strip raw quotes
+		keys = append(keys, keyStr)
 		// check that it's not a duplicate key
-		// todo: SHOULD we fail here? or get its 'value' to continue parsing valid data
-		if _, ok := res[key.(string)]; ok {
+		if _, ok := res[keyStr]; ok {
 			return nil, -1, errors.New("duplicate dictionary key")
 		}
 
@@ -44,7 +47,7 @@ func DecodeDictionary(bencodedString string) (map[string]interface{}, int, error
 			return nil, -1, err
 		}
 		ptr += offset
-		res[key.(string)] = val
+		res[keyStr] = val
 	}
 
 	if !foundE {
@@ -53,17 +56,11 @@ func DecodeDictionary(bencodedString string) (map[string]interface{}, int, error
 	// ensure the keys were in sorted order
 	for i := 1; i < len(keys); i++ {
 		if keys[i-1] > keys[i] {
-			return nil, -1, errors.New("dictionary keys must be sorted lexiographically")
+			return nil, -1, errors.New("dictionary keys must be sorted lexicographically")
 		}
 	}
 
 	return res, ptr, nil
-	//return nil, -1, errors.New("dictionary decoder not implemented")
-	// it's encoded as a dictionary, d<key1><value1>...<keyN><valueN>e
-	// error if:
-	// - duplicate value
-	// - keys not sorted lexiographically
-	// - key missing value
 }
 
 func IsDictionary(bencodedString string) bool {

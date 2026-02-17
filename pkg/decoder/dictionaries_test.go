@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 )
@@ -23,7 +24,7 @@ func TestDecodeDictionary(t *testing.T) {
 		{
 			name:   "decodes dictionary with one element (string)",
 			input:  "d3:foo3:bare",
-			output: map[string]interface{}{"foo": "bar"},
+			output: map[string]interface{}{"foo": json.RawMessage(`"bar"`)},
 			offset: 12,
 		},
 		{
@@ -43,7 +44,7 @@ func TestDecodeDictionary(t *testing.T) {
 			input: "d3:food3:bar4:trueee",
 			output: map[string]interface{}{
 				"foo": map[string]interface{}{
-					"bar": "true",
+					"bar": json.RawMessage(`"true"`),
 				},
 			},
 			offset: 20,
@@ -52,11 +53,11 @@ func TestDecodeDictionary(t *testing.T) {
 			name:  "decodes multiple elements (complex)",
 			input: "d3:abc3:def3:fool3:bar3:baz3:baxe3:mapd4:test4:true4:vestl4:worn6:gotteneee",
 			output: map[string]interface{}{
-				"abc": "def",
-				"foo": []interface{}{"bar", "baz", "bax"},
+				"abc": json.RawMessage(`"def"`),
+				"foo": []interface{}{json.RawMessage(`"bar"`), json.RawMessage(`"baz"`), json.RawMessage(`"bax"`)},
 				"map": map[string]interface{}{
-					"test": "true",
-					"vest": []interface{}{"worn", "gotten"},
+					"test": json.RawMessage(`"true"`),
+					"vest": []interface{}{json.RawMessage(`"worn"`), json.RawMessage(`"gotten"`)},
 				},
 			},
 			offset: 75,
@@ -65,7 +66,7 @@ func TestDecodeDictionary(t *testing.T) {
 			name:  "decodes partial dictionary",
 			input: "d3:foo3:barei32",
 			output: map[string]interface{}{
-				"foo": "bar",
+				"foo": json.RawMessage(`"bar"`),
 			},
 			offset: 12,
 		},
@@ -148,7 +149,7 @@ func TestDecodeDictionary(t *testing.T) {
 				}
 			}
 
-			if eq := reflect.DeepEqual(got, test.output); !eq {
+			if !reflect.DeepEqual(got, test.output) {
 				t.Errorf("got: %v, want: %v", got, test.output)
 			}
 			if offset != test.offset {

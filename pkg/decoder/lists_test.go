@@ -1,6 +1,7 @@
 package decoder
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 )
@@ -30,7 +31,7 @@ func TestDecodeList(t *testing.T) {
 			name:  "decodes list with multiple elements",
 			input: "l7:bencodei-20ee",
 			output: []interface{}{
-				"bencode",
+				json.RawMessage(`"bencode"`),
 				-20,
 			},
 			offset: 16,
@@ -40,8 +41,8 @@ func TestDecodeList(t *testing.T) {
 			input: "li1el5:helloi-50eel2:hiee",
 			output: []interface{}{
 				1,
-				[]any{"hello", -50},
-				[]any{"hi"},
+				[]any{json.RawMessage(`"hello"`), -50},
+				[]any{json.RawMessage(`"hi"`)},
 			},
 			offset: 25,
 		},
@@ -50,7 +51,7 @@ func TestDecodeList(t *testing.T) {
 			input: "li1e5:helloei1e",
 			output: []interface{}{
 				1,
-				"hello",
+				json.RawMessage(`"hello"`),
 			},
 			offset: 12,
 		},

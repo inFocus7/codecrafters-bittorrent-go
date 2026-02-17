@@ -6,6 +6,10 @@ import (
 	"github.com/codecrafters-io/bittorrent-starter-go/utils"
 )
 
+var (
+	useStringForByteString = false
+)
+
 func Decode(bencodedString string) (any, int, error) {
 	switch getType(bencodedString) {
 	case utils.ByteStringEncode:
