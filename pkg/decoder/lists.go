@@ -1,24 +1,49 @@
 package decoder
 
 import (
-	"errors"
-	"strings"
+	"os"
 
-	"github.com/codecrafters-io/bittorrent-starter-go/utils"
+	"errors"
+	"fmt"
+	"strings"
 )
 
-type ListDecoder struct{}
+// DecodeList decodes a bencoded list
+// It returns the decoded list, the offset to the next character (if any), and an error
+func DecodeList(bencodedString string) ([]interface{}, int, error) {
+	fmt.Fprintln(os.Stderr, "decoding list: ", bencodedString)
 
-var _ utils.Decoder[string] = (*ListDecoder)(nil)
+	if len(bencodedString) < 2 {
+		return nil, -1, errors.New("invalid list encoding format")
+	}
 
-func (l *ListDecoder) GetEncodeType() utils.EncodeType {
-	return utils.ListEncode
+	output := make([]interface{}, 0)
+	ptr := 1 // skip the 'l'
+	hasE := false
+	for ptr < len(bencodedString) {
+		if bencodedString[ptr] == 'e' {
+			ptr++
+			hasE = true
+			break
+		}
+
+		fmt.Fprintln(os.Stderr, "parsing list element: ", string(bencodedString[ptr]))
+		// parse the content
+		val, offset, err := Decode(bencodedString[ptr:])
+		if err != nil {
+			return nil, -1, err
+		}
+		output = append(output, val)
+		ptr += offset
+	}
+
+	if !hasE {
+		return nil, -1, errors.New("missing 'e' at the end of the list")
+	}
+
+	return output, ptr, nil
 }
 
-func (l *ListDecoder) Decode(encodedString string) (string, error) {
-	return "", errors.New("list decoder not implemented")
-}
-
-func (l *ListDecoder) IsType(bencodedString string) bool {
-	return strings.HasPrefix(bencodedString, "l") && strings.HasSuffix(bencodedString, "e")
+func IsList(bencodedString string) bool {
+	return strings.HasPrefix(bencodedString, "l")
 }

@@ -6,52 +6,34 @@ import (
 	"github.com/codecrafters-io/bittorrent-starter-go/utils"
 )
 
-type Decoders struct {
-	ByteStringDecoder *byteStringDecoder
-	ListDecoder       *ListDecoder
-	DictionaryDecoder *dictionariesDecoder
-	IntegersDecoder   *integersDecoder
-}
-
-func NewDecoders() *Decoders {
-	return &Decoders{
-		ByteStringDecoder: &byteStringDecoder{},
-		ListDecoder:       &ListDecoder{},
-		DictionaryDecoder: &dictionariesDecoder{},
-		IntegersDecoder:   &integersDecoder{},
-	}
-}
-
-func (d *Decoders) Decode(bencodedString string) (any, error) {
-	switch d.getType(bencodedString) {
+func Decode(bencodedString string) (any, int, error) {
+	switch getType(bencodedString) {
 	case utils.ByteStringEncode:
-		return d.ByteStringDecoder.Decode(bencodedString)
-	case utils.ListEncode:
-		return d.ListDecoder.Decode(bencodedString)
-	case utils.DictEncode:
-		return d.DictionaryDecoder.Decode(bencodedString)
+		return DecodeByteString(bencodedString)
 	case utils.IntEncode:
-		return d.IntegersDecoder.Decode(bencodedString)
+		return DecodeInteger(bencodedString)
+	case utils.ListEncode:
+		return DecodeList(bencodedString)
 	default:
-		return "", errors.New("malformed or unsupported bencoding")
+		return nil, -1, errors.New("unknown encoding type")
 	}
 }
 
-func (d *Decoders) getType(bencodedString string) utils.EncodeType {
-	if d.ByteStringDecoder.IsType(bencodedString) {
-		return d.ByteStringDecoder.GetEncodeType()
+func getType(bencodedString string) utils.EncodeType {
+	if IsByteString(bencodedString) {
+		return utils.ByteStringEncode
 	}
 
-	if d.ListDecoder.IsType(bencodedString) {
-		return d.ListDecoder.GetEncodeType()
+	if IsList(bencodedString) {
+		return utils.ListEncode
 	}
 
-	if d.DictionaryDecoder.IsType(bencodedString) {
-		return d.DictionaryDecoder.GetEncodeType()
+	if IsDictionary(bencodedString) {
+		return utils.DictEncode
 	}
 
-	if d.IntegersDecoder.IsType(bencodedString) {
-		return d.IntegersDecoder.GetEncodeType()
+	if IsInteger(bencodedString) {
+		return utils.IntEncode
 	}
 
 	return utils.UnknownEncode

@@ -9,9 +9,3 @@ const (
 	DictEncode
 	UnknownEncode
 )
-
-type Decoder[T any] interface {
-	GetEncodeType() EncodeType
-	Decode(string) (T, error)
-	IsType(string) bool
-}

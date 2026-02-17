@@ -14,9 +14,8 @@ func main() {
 
 	if command == "decode" {
 		bencodedValue := os.Args[2]
-		d := decoder.NewDecoders()
 
-		decoded, err := d.Decode(bencodedValue)
+		decoded, _, err := decoder.Decode(bencodedValue)
 		if err != nil {
 			fmt.Println(err)
 			return
