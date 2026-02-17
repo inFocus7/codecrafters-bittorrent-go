@@ -67,7 +67,7 @@ func main() {
 			return
 		}
 
-		fmt.Printf("Tracker URL: %s\nLength: %d\nInfo Hash: %x\n", torrentInfo.Announce, *torrentInfo.Info.Length, infoHash)
+		fmt.Printf("Tracker URL: %s\nLength: %d\nInfo Hash: %x\nPiece Length: %d\nPiece Hashes: %x\n", torrentInfo.Announce, *torrentInfo.Info.Length, infoHash, torrentInfo.Info.PieceLength, torrentInfo.Info.Pieces)
 	} else {
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)
