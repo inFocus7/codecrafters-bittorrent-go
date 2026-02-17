@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-func DecodeDictionary(bencodedString string) (map[string]interface{}, int, error) {
+func decodeDictionary(bencodedString string) (map[string]interface{}, int, error) {
 	keys := make([]string, 0)
 	res := make(map[string]interface{})
 	ptr := 1 // start at right of 'd'
@@ -63,6 +63,6 @@ func DecodeDictionary(bencodedString string) (map[string]interface{}, int, error
 	return res, ptr, nil
 }
 
-func IsDictionary(bencodedString string) bool {
+func isDictionary(bencodedString string) bool {
 	return strings.HasPrefix(bencodedString, "d")
 }

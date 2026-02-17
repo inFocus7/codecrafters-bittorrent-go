@@ -8,7 +8,7 @@ import (
 
 // DecodeInteger decodes a bencoded integer
 // It returns the decoded integer, the offset to the next character (if any), and an error
-func DecodeInteger(bencodedString string) (int, int, error) {
+func decodeInteger(bencodedString string) (int, int, error) {
 	if len(bencodedString) < 3 {
 		return 0, -1, errors.New("invalid integer format")
 	}
@@ -37,6 +37,6 @@ func DecodeInteger(bencodedString string) (int, int, error) {
 	return decodedInt, endOfInt + 1, nil
 }
 
-func IsInteger(bencodedString string) bool {
+func isInteger(bencodedString string) bool {
 	return strings.HasPrefix(bencodedString, "i")
 }

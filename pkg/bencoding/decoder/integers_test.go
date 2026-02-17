@@ -88,7 +88,7 @@ func TestDecodeInteger(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, offset, err := DecodeInteger(test.input)
+			got, offset, err := decodeInteger(test.input)
 			if err != nil {
 				if !test.wantErr {
 					t.Errorf("Unexpected error: %v", err)

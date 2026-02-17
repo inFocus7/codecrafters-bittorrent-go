@@ -6,39 +6,35 @@ import (
 	"github.com/codecrafters-io/bittorrent-starter-go/utils"
 )
 
-var (
-	useStringForByteString = false
-)
-
 func Decode(bencodedString string) (any, int, error) {
 	switch getType(bencodedString) {
 	case utils.ByteStringEncode:
-		return DecodeByteString(bencodedString)
+		return decodeByteString(bencodedString)
 	case utils.IntEncode:
-		return DecodeInteger(bencodedString)
+		return decodeInteger(bencodedString)
 	case utils.ListEncode:
-		return DecodeList(bencodedString)
+		return decodeList(bencodedString)
 	case utils.DictEncode:
-		return DecodeDictionary(bencodedString)
+		return decodeDictionary(bencodedString)
 	default:
 		return nil, -1, errors.New("unknown encoding type")
 	}
 }
 
 func getType(bencodedString string) utils.EncodeType {
-	if IsByteString(bencodedString) {
+	if isByteString(bencodedString) {
 		return utils.ByteStringEncode
 	}
 
-	if IsList(bencodedString) {
+	if isList(bencodedString) {
 		return utils.ListEncode
 	}
 
-	if IsDictionary(bencodedString) {
+	if isDictionary(bencodedString) {
 		return utils.DictEncode
 	}
 
-	if IsInteger(bencodedString) {
+	if isInteger(bencodedString) {
 		return utils.IntEncode
 	}
 

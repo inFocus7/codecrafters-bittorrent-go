@@ -7,7 +7,7 @@ import (
 
 // DecodeList decodes a bencoded list
 // It returns the decoded list, the offset to the next character (if any), and an error
-func DecodeList(bencodedString string) ([]interface{}, int, error) {
+func decodeList(bencodedString string) ([]interface{}, int, error) {
 	if len(bencodedString) < 2 {
 		return nil, -1, errors.New("invalid list encoding format")
 	}
@@ -38,6 +38,6 @@ func DecodeList(bencodedString string) ([]interface{}, int, error) {
 	return output, ptr, nil
 }
 
-func IsList(bencodedString string) bool {
+func isList(bencodedString string) bool {
 	return strings.HasPrefix(bencodedString, "l")
 }

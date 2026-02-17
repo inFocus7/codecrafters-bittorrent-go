@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-func IsByteString(bencodedString string) bool {
+func isByteString(bencodedString string) bool {
 	if len(bencodedString) < 1 {
 		return false
 	}
@@ -17,7 +17,7 @@ func IsByteString(bencodedString string) bool {
 
 // DecodeByteString decodes a bencoded byte string
 // It returns the decoded string, the offset to the next character (if any), and an error
-func DecodeByteString(bencodedString string) (json.RawMessage, int, error) {
+func decodeByteString(bencodedString string) (json.RawMessage, int, error) {
 	splitBencodedString := strings.SplitN(bencodedString, ":", 2)
 
 	length, err := strconv.Atoi(splitBencodedString[0])
@@ -32,12 +32,11 @@ func DecodeByteString(bencodedString string) (json.RawMessage, int, error) {
 		return nil, -1, errors.New("content length overflow")
 	}
 
-	jsonBytes, err := json.Marshal(splitBencodedString[1][:length])
-	if err != nil {
-		return nil, -1, err
-	}
-	content := json.RawMessage(jsonBytes)
+	// Get raw bytes and manually add quotes to preserve binary data
+	rawBytes := []byte(splitBencodedString[1][:length])
+	content := append([]byte(`"`), rawBytes...)
+	content = append(content, []byte(`"`)...)
 
 	offset := len(splitBencodedString[0]) + 1 + length
-	return content, offset, nil
+	return json.RawMessage(content), offset, nil
 }

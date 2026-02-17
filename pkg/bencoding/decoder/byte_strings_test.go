@@ -64,7 +64,7 @@ func TestDecodeByteString(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, offset, err := DecodeByteString(test.input)
+			got, offset, err := decodeByteString(test.input)
 			if err != nil {
 				if !test.wantErr {
 					t.Errorf("Unexpected error: %v", err)

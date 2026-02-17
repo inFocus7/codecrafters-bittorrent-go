@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/codecrafters-io/bittorrent-starter-go/pkg/decoder"
-	"github.com/codecrafters-io/bittorrent-starter-go/utils"
+	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencoding/decoder"
+	"github.com/codecrafters-io/bittorrent-starter-go/pkg/meta"
 )
 
 func main() {
@@ -35,6 +35,7 @@ func main() {
 			fmt.Println(err)
 			return
 		}
+
 		decoded, _, err := decoder.Decode(string(contents))
 		if err != nil {
 			fmt.Println(err)
@@ -49,7 +50,7 @@ func main() {
 		}
 
 		// parse the data into the utils.MetaInfo struct
-		torrentInfo, err := utils.ToMetaInfo(vagueDict)
+		torrentInfo, err := meta.ToMetaInfo(vagueDict)
 		if err != nil {
 			fmt.Println(err)
 			return
@@ -60,7 +61,13 @@ func main() {
 			return
 		}
 
-		fmt.Printf("Tracker URL: %s\nLength: %d\n", torrentInfo.Announce, *torrentInfo.Info.Length)
+		infoHash, err := meta.GetInfoHash(torrentInfo)
+		if err != nil {
+			fmt.Println(err)
+			return
+		}
+
+		fmt.Printf("Tracker URL: %s\nLength: %d\nInfo Hash: %x\n", torrentInfo.Announce, *torrentInfo.Info.Length, infoHash)
 	} else {
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)

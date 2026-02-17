@@ -139,7 +139,7 @@ func TestDecodeDictionary(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, offset, err := DecodeDictionary(test.input)
+			got, offset, err := decodeDictionary(test.input)
 			if err != nil {
 				if !test.wantErr {
 					t.Errorf("Unexpected error: %v", err)
