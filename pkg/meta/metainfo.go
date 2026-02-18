@@ -6,25 +6,34 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencoding/decoder"
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencoding/encoder"
 	"github.com/codecrafters-io/bittorrent-starter-go/utils"
 )
 
-func ToMetaInfo(decoded map[string]interface{}) (*utils.MetaInfo, error) {
-	announce, err := getAnnouncement(decoded)
+func GetMetadataFromTorrent(contents []byte) (*utils.MetaInfo, error) {
+	decoded, _, err := decoder.Decode(string(contents))
 	if err != nil {
-		return nil, fmt.Errorf("failed to decode announce: %v", err)
+		return nil, err
 	}
 
-	info, err := getInfo(decoded)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode info: %v", err)
+	// it should be a bencoded dictionary
+	vagueDict, ok := decoded.(map[string]interface{})
+	if !ok {
+		return nil, errors.New("decoded value is not a dictionary")
 	}
 
-	return &utils.MetaInfo{
-		Announce: announce,
-		Info:     info,
-	}, nil
+	// parse the data into the utils.MetaInfo struct
+	torrentInfo, err := toMetaInfo(vagueDict)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := torrentInfo.Validate(); err != nil {
+		return nil, err
+	}
+
+	return torrentInfo, nil
 }
 
 func GetInfoHash(mi *utils.MetaInfo) ([20]byte, error) {
@@ -48,6 +57,23 @@ func GetInfoHash(mi *utils.MetaInfo) ([20]byte, error) {
 		return [20]byte{}, err
 	}
 	return sha1.Sum(bencodedInfo), nil
+}
+
+func toMetaInfo(decoded map[string]interface{}) (*utils.MetaInfo, error) {
+	announce, err := getAnnouncement(decoded)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode announce: %v", err)
+	}
+
+	info, err := getInfo(decoded)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode info: %v", err)
+	}
+
+	return &utils.MetaInfo{
+		Announce: announce,
+		Info:     info,
+	}, nil
 }
 
 func getAnnouncement(decoded map[string]interface{}) (string, error) {
