@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"crypto/rand"
 	"errors"
 )
 
@@ -64,4 +65,38 @@ func (mi *MetaInfo) IsSingleFile() bool {
 
 func (mi *MetaInfo) IsMultiFile() bool {
 	return len(mi.Info.Files) > 0
+}
+
+type PeerHandshakeData struct {
+	PeerID   [20]byte
+	InfoHash [20]byte
+}
+
+func GeneratePeerHandshake(data *PeerHandshakeData) [68]byte {
+	out := []byte{19}
+	out = append(out, []byte("BitTorrent protocol")...)
+	out = append(out, make([]byte, 8)...) // 8 reserved bytes
+	out = append(out, data.InfoHash[:]...)
+	out = append(out, data.PeerID[:]...)
+	return ([68]byte)(out)
+}
+
+func ParsePeerHandshake(handshake []byte) (*PeerHandshakeData, error) {
+	if len(handshake) != 68 {
+		return nil, errors.New("invalid handshake length")
+	}
+
+	return &PeerHandshakeData{
+		InfoHash: [20]byte(handshake[28:48]),
+		PeerID:   [20]byte(handshake[48:]),
+	}, nil
+}
+
+func GeneratePeerID() [20]byte {
+	id := make([]byte, 20)
+	_, err := rand.Read(id)
+	if err != nil {
+		panic(err)
+	}
+	return [20]byte(id)
 }

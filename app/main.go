@@ -1,11 +1,12 @@
 package main
 
 import (
-	"crypto/rand"
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -22,74 +23,85 @@ func main() {
 	switch command {
 	case "decode":
 		bencodedValue := os.Args[2]
-		decodeCmd(bencodedValue)
+		if err := decodeCmd(bencodedValue); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
 	case "info":
 		file := os.Args[2]
-		infoCmd(file)
+		if err := infoCmd(file); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
 	case "peers":
 		file := os.Args[2]
-		peersCmd(file)
+		if err := peersCmd(file); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+	case "handshake":
+		file := os.Args[2]
+		peer := os.Args[3]
+		if err := handshakeCmd(file, peer); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
 	default:
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)
 	}
 }
 
-func decodeCmd(bencodedString string) {
+func decodeCmd(bencodedString string) error {
 	decoded, _, err := decoder.Decode(bencodedString)
 	if err != nil {
-		fmt.Println(err)
-		return
+		return err
 	}
 
 	jsonOutput, err := json.Marshal(decoded)
 	if err != nil {
-		fmt.Println("Failed to marshal decoded value to JSON:", err)
-		return
+		return fmt.Errorf("failed to marshal decoded value to JSON: %w", err)
 	}
 	fmt.Println(string(jsonOutput))
+
+	return nil
 }
 
-func infoCmd(file string) {
+func infoCmd(file string) error {
 	// read file contents
 	contents, err := os.ReadFile(file)
 	if err != nil {
-		fmt.Println(err)
-		return
+		return fmt.Errorf("failed to read file: %w", err)
 	}
 
 	torrentInfo, err := meta.GetMetadataFromTorrent(contents)
 	if err != nil {
-		fmt.Println(err)
-		return
+		return fmt.Errorf("failed to get metadata from torrent: %w", err)
 	}
 
 	infoHash, err := meta.GetInfoHash(torrentInfo)
 	if err != nil {
-		fmt.Println(err)
-		return
+		return fmt.Errorf("failed to get info hash: %w", err)
 	}
 
 	fmt.Printf("Tracker URL: %s\nLength: %d\nInfo Hash: %x\nPiece Length: %d\nPiece Hashes: %x\n", torrentInfo.Announce, *torrentInfo.Info.Length, infoHash, torrentInfo.Info.PieceLength, torrentInfo.Info.Pieces)
+	return nil
 }
 
-func peersCmd(file string) {
+func peersCmd(file string) error {
 	contents, err := os.ReadFile(file)
 	if err != nil {
-		fmt.Println(err)
-		return
+		return fmt.Errorf("failed to read file: %w", err)
 	}
 
 	torrentInfo, err := meta.GetMetadataFromTorrent(contents)
 	if err != nil {
-		fmt.Println(err)
-		return
+		return fmt.Errorf("failed to get metadata from torrent: %w", err)
 	}
 
 	infoHash, err := meta.GetInfoHash(torrentInfo)
 	if err != nil {
-		fmt.Println(err)
-		return
+		return fmt.Errorf("failed to get info hash: %w", err)
 	}
 
 	trackerUrl := torrentInfo.Announce
@@ -98,13 +110,7 @@ func peersCmd(file string) {
 		Timeout: 30 * time.Second,
 	}
 
-	// todo: (1) is this performant + unique enough?
-	// todo: (2) should i have an in-memory cache to avoid possible collisions? what happens if the same peer_id is reused in multiple downloads?
-	cid := make([]byte, 20)
-	if _, err := rand.Read(cid); err != nil {
-		fmt.Println("Failed to generate random peer ID:", err)
-		return
-	}
+	cid := utils.GeneratePeerID()
 
 	params := url.Values{
 		"port":       {"6881"},
@@ -114,12 +120,11 @@ func peersCmd(file string) {
 		"compact":    {"1"},
 	}
 	requestUrl := trackerUrl + "?" + params.Encode()
-	requestUrl = fmt.Sprintf("%s&info_hash=%s&peer_id=%s", requestUrl, utils.PercentEncode(infoHash[:]), utils.PercentEncode(cid))
+	requestUrl = fmt.Sprintf("%s&info_hash=%s&peer_id=%s", requestUrl, utils.PercentEncode(infoHash[:]), utils.PercentEncode(cid[:]))
 
 	resp, err := client.Get(requestUrl)
 	if err != nil {
-		fmt.Println(err)
-		return
+		return fmt.Errorf("failed to get peers from tracker: %w", err)
 	}
 	defer func(Body io.ReadCloser) {
 		err := Body.Close()
@@ -130,44 +135,38 @@ func peersCmd(file string) {
 
 	responseBody, err := io.ReadAll(resp.Body)
 	if err != nil {
-		fmt.Println(err)
-		return
+		return fmt.Errorf("failed to read peers response: %w", err)
 	}
 
 	// the response is a bencoded dictionary with two keys "interval" and "peers"
 	decodedResp, _, err := decoder.Decode(string(responseBody))
 	if err != nil {
-		fmt.Println(err)
-		return
+		return fmt.Errorf("failed to decode peers response: %w", err)
 	}
 
 	mapDecodedResp, ok := decodedResp.(map[string]interface{})
 	if !ok {
-		fmt.Println("Failed to decode response as map[string]interface{}")
-		return
+		return fmt.Errorf("decoded peers response is not a dictionary")
 	}
 
 	if val, ok := mapDecodedResp["failure reason"]; ok {
 		valBytes, ok := val.(json.RawMessage)
 		if !ok {
-			fmt.Println("Failed to decode failure reason as json.RawMessage")
-			return
+			return fmt.Errorf("failed to decode failure reason as json.RawMessage")
 		}
-		fmt.Println(string(valBytes))
-		return
+
+		return fmt.Errorf("tracker returned failure reason: %s", string(valBytes))
 	}
 
 	// todo: use interval val
 	_, ok = mapDecodedResp["interval"].(int)
 	if !ok {
-		fmt.Println("Failed to decode interval as int")
-		return
+		return fmt.Errorf("failed to decode interval as int")
 	}
 
 	peersMsg, ok := mapDecodedResp["peers"].(json.RawMessage)
 	if !ok {
-		fmt.Printf("Failed to decode peers as string")
-		return
+		return fmt.Errorf("failed to decode peers as string")
 	}
 
 	// strip raw quotes
@@ -187,4 +186,64 @@ func peersCmd(file string) {
 	for _, peer := range peers {
 		fmt.Println(peer)
 	}
+
+	return nil
+}
+
+func handshakeCmd(file, peer string) error {
+	content, err := os.ReadFile(file)
+	if err != nil {
+		return fmt.Errorf("failed to read torrent file: %w", err)
+	}
+
+	torrentInfo, err := meta.GetMetadataFromTorrent(content)
+	if err != nil {
+		return fmt.Errorf("failed to get metadata from torrent: %w", err)
+	}
+
+	infoHash, err := meta.GetInfoHash(torrentInfo)
+	if err != nil {
+		return fmt.Errorf("failed to get info hash: %w", err)
+	}
+
+	dialer := &net.Dialer{
+		Timeout:   30 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}
+
+	conn, err := dialer.DialContext(context.Background(), "tcp", peer)
+	if err != nil {
+		return fmt.Errorf("failed to dial peer: %w", err)
+	}
+	defer func(Conn net.Conn) {
+		err := Conn.Close()
+		if err != nil {
+			panic(err)
+		}
+	}(conn)
+
+	clientHandshake := utils.GeneratePeerHandshake(&utils.PeerHandshakeData{
+		InfoHash: infoHash,
+		PeerID:   utils.GeneratePeerID(),
+	})
+	_, err = conn.Write(clientHandshake[:])
+	if err != nil {
+		return fmt.Errorf("failed to send handshake: %w", err)
+	}
+
+	// get the handshake response
+	handshakeResponse := make([]byte, 68)
+	_, err = conn.Read(handshakeResponse)
+	if err != nil {
+		return fmt.Errorf("failed to read handshake response: %w", err)
+	}
+
+	remoteHandshake, err := utils.ParsePeerHandshake(handshakeResponse)
+	if err != nil {
+		return fmt.Errorf("failed to parse handshake response: %w", err)
+	}
+
+	fmt.Printf("Peer ID: %x\n", remoteHandshake.PeerID[:])
+
+	return nil
 }
