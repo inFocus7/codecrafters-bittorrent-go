@@ -2,6 +2,7 @@ package utils
 
 import (
 	"crypto/rand"
+	"encoding/binary"
 	"errors"
 )
 
@@ -14,6 +15,39 @@ const (
 	DictEncode
 	UnknownEncode
 )
+
+type PeerMessageID byte
+
+const (
+	Choke PeerMessageID = iota
+	Unchoke
+	Interested
+	NotInterested
+	Have
+	Bitfield
+	Request
+	Piece
+	Cancel
+)
+
+const KeepAlive = -1
+
+type PeerMessage struct {
+	Length []byte
+	ID     PeerMessageID
+	Data   []byte
+}
+
+func NewPeerMessage(id PeerMessageID, data []byte) *PeerMessage {
+	length := make([]byte, 4) // length should be data size + 1 byte for message ID
+	binary.BigEndian.PutUint32(length, uint32(len(data)+1))
+
+	return &PeerMessage{
+		Length: length,
+		ID:     id,
+		Data:   data,
+	}
+}
 
 type File struct {
 	// The length of the file in bytes.
@@ -73,12 +107,15 @@ type PeerHandshakeData struct {
 }
 
 func GeneratePeerHandshake(data *PeerHandshakeData) [68]byte {
-	out := []byte{19}
-	out = append(out, []byte("BitTorrent protocol")...)
-	out = append(out, make([]byte, 8)...) // 8 reserved bytes
-	out = append(out, data.InfoHash[:]...)
-	out = append(out, data.PeerID[:]...)
-	return ([68]byte)(out)
+	var out [68]byte
+
+	out[0] = 19
+	copy(out[1:], "BitTorrent protocol")
+	// 8 reserved bytes (20:28)
+	copy(out[28:], data.InfoHash[:])
+	copy(out[48:], data.PeerID[:])
+
+	return out
 }
 
 func ParsePeerHandshake(handshake []byte) (*PeerHandshakeData, error) {
