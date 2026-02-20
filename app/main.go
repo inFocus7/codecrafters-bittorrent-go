@@ -170,6 +170,100 @@ func main() {
 			fmt.Println(err)
 			os.Exit(1)
 		}
+	case "download": // for full download
+		output := os.Args[3] // arg 2 is '-o'.
+		file := os.Args[4]
+
+		torrentInfo, infoHash, err := info.Info(file)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		_, outPeers, err := peers.Peers(torrentInfo, infoHash)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		if len(outPeers) == 0 {
+			fmt.Println("No peers found")
+			os.Exit(1)
+		}
+
+		pieces, payloads, err := download.GetPiecesInfo(torrentInfo)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		conns := make([]net.Conn, len(outPeers))
+		defer func() {
+			for _, conn := range conns {
+				err := conn.Close()
+				if err != nil {
+					fmt.Println(err)
+					os.Exit(1)
+				}
+			}
+		}()
+
+		for i, peer := range outPeers {
+			conn, err := utils.DialPeer(peer)
+			if err != nil {
+				fmt.Println(err)
+				continue
+			}
+
+			conns[i] = conn
+			_, err = handshake.Handshake(infoHash, conn)
+			if err != nil {
+				fmt.Println(err)
+				continue
+			}
+
+			err = download.GetInitialBitfield(conn)
+			if err != nil {
+				fmt.Println(err)
+				continue
+			}
+
+			err = download.SendInterest(conn)
+			if err != nil {
+				fmt.Println(err)
+				continue
+			}
+
+			err = download.WaitForUnchoke(conn, 15*time.Second)
+			if err != nil {
+				fmt.Println(err)
+				continue
+			}
+		}
+
+		mergedData := make([]byte, *torrentInfo.Info.Length)
+
+		// using first connection for simplicity.
+		// todo: should look into worker pool management to allow N workers (connections) to pick up M pieces with retry.
+		// 	i'm pretty bad at concurrency management aside from simple mutex/locking handling.
+		// 	maybe after going through the redis codecrafters, i'll get more practice with concurrency (e.g. through pub/sub) :crossed_fingers:
+		conn := conns[0]
+		for i, piece := range pieces {
+			data, err := download.DownloadPiece(conn, piece, payloads[i], i)
+			if err != nil {
+				fmt.Println(err)
+				continue
+			}
+
+			// place data in appropriate place based on piece index
+			offset := i * torrentInfo.Info.PieceLength
+			copy(mergedData[offset:], data)
+		}
+
+		err = os.WriteFile(output, mergedData, 0644)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
 	default:
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)

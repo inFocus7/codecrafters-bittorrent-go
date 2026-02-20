@@ -141,6 +141,24 @@ func GetPieceInfo(info *utils.MetaInfo, pieceIdx int) ([20]byte, int, error) {
 	return piece, pieceSize, nil
 }
 
+func GetPiecesInfo(info *utils.MetaInfo) ([][20]byte, []int, error) {
+	numPieces := len(info.Info.Pieces) / 20
+	if numPieces == 0 {
+		return nil, nil, fmt.Errorf("no pieces found")
+	}
+
+	pieces := make([][20]byte, numPieces)
+	payloadSizes := make([]int, numPieces)
+	for i := 0; i < numPieces; i++ {
+		pieces[i] = [20]byte(info.Info.Pieces[i*20 : (i+1)*20])
+		payloadSizes[i] = info.Info.PieceLength
+		if i == numPieces-1 {
+			payloadSizes[i] = *info.Info.Length % info.Info.PieceLength
+		}
+	}
+	return pieces, payloadSizes, nil
+}
+
 func GetPayloadSizes(pieceSize int) ([]int, error) {
 	var payloadSizes []int
 	for i := 0; i < pieceSize; i += sizePerBlock {
