@@ -48,6 +48,7 @@ func Peers(torrentInfo *utils.MetaInfo, infoHash [20]byte) (int, []string, error
 		return -1, nil, fmt.Errorf("failed to read peers response: %w", err)
 	}
 
+	fmt.Println(string(responseBody))
 	// the response is a bencoded dictionary with two keys "interval" and "peers"
 	decodedResp, _, err := decoder.Decode(string(responseBody))
 	if err != nil {

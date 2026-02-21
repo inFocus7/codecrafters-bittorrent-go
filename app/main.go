@@ -80,7 +80,7 @@ func main() {
 			}
 		}(conn)
 
-		handshakeData, err := handshake.Handshake(infoHash, conn)
+		handshakeData, err := handshake.Handshake(infoHash, conn, false)
 		if err != nil {
 			fmt.Println(err)
 			os.Exit(1)
@@ -130,7 +130,7 @@ func main() {
 			}
 		}(conn)
 
-		_, err = handshake.Handshake(infoHash, conn)
+		_, err = handshake.Handshake(infoHash, conn, false)
 		if err != nil {
 			fmt.Println(err)
 			os.Exit(1)
@@ -216,7 +216,7 @@ func main() {
 			}
 
 			conns[i] = conn
-			_, err = handshake.Handshake(infoHash, conn)
+			_, err = handshake.Handshake(infoHash, conn, false)
 			if err != nil {
 				fmt.Println(err)
 				continue
@@ -279,6 +279,57 @@ func main() {
 			os.Exit(1)
 		}
 		fmt.Printf("Tracker URL: %s\nInfo Hash: %s\n", params.AddressTracker, infoHash)
+	case "magnet_handshake":
+		url := os.Args[2]
+		params, err := parser.ParseMagnetLink(url)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		torrentInfo, err := params.ToMetaInfo()
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		infoHash, err := params.ExactTopic[0].Data()
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		var ih [20]byte
+		copy(ih[:], infoHash)
+
+		_, outPeers, err := peers.Peers(torrentInfo, ih)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		if len(outPeers) == 0 {
+			fmt.Println("No peers found")
+			os.Exit(1)
+		}
+
+		conn, err := utils.DialPeer(outPeers[0])
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		defer func() {
+			if err := conn.Close(); err != nil {
+				fmt.Println(err)
+				os.Exit(1)
+			}
+		}()
+
+		peerData, err := handshake.Handshake(ih, conn, true)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		fmt.Println("Peer ID:", peerData.PeerID)
 	default:
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)

@@ -7,11 +7,11 @@ import (
 	"github.com/codecrafters-io/bittorrent-starter-go/utils"
 )
 
-func Handshake(infoHash [20]byte, conn net.Conn) (*utils.PeerHandshakeData, error) {
+func Handshake(infoHash [20]byte, conn net.Conn, supportMagnetExtension bool) (*utils.PeerHandshakeData, error) {
 	clientHandshake := utils.GeneratePeerHandshake(&utils.PeerHandshakeData{
 		InfoHash: infoHash,
 		PeerID:   utils.GeneratePeerID(),
-	})
+	}, supportMagnetExtension)
 	_, err := conn.Write(clientHandshake[:])
 	if err != nil {
 		return nil, fmt.Errorf("failed to send handshake: %w", err)

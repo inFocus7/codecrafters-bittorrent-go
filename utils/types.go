@@ -110,12 +110,17 @@ type PeerHandshakeData struct {
 	InfoHash [20]byte
 }
 
-func GeneratePeerHandshake(data *PeerHandshakeData) [68]byte {
+func GeneratePeerHandshake(data *PeerHandshakeData, supportMagnetExtension bool) [68]byte {
 	var out [68]byte
 
 	out[0] = 19
 	copy(out[1:], "BitTorrent protocol")
 	// 8 reserved bytes (20:28)
+	if supportMagnetExtension {
+		// 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+		// the 20th bit from right should be set to 1
+		out[25] |= 1 << 4
+	}
 	copy(out[28:], data.InfoHash[:])
 	copy(out[48:], data.PeerID[:])
 
@@ -270,4 +275,14 @@ func ParseMagnetLink(url string) (*MagnetParams, error) {
 	}
 
 	return params, nil
+}
+
+func (mp *MagnetParams) ToMetaInfo() (*MetaInfo, error) {
+	return &MetaInfo{
+		Announce: mp.AddressTracker,
+		Info: TorrentInfo{
+			Name:   mp.DisplayName,
+			Length: &mp.ExactLength,
+		},
+	}, nil
 }
