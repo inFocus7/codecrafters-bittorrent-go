@@ -273,7 +273,7 @@ func main() {
 			os.Exit(1)
 		}
 
-		infoHash, err := params.ExactTopic[0].Data()
+		infoHash, err := params.ExactTopic[0].Data(false)
 		if err != nil {
 			fmt.Println(err)
 			os.Exit(1)
@@ -293,12 +293,15 @@ func main() {
 			os.Exit(1)
 		}
 
-		infoHash, err := params.ExactTopic[0].Data()
+		infoHash, err := params.ExactTopic[0].Data(true)
 		if err != nil {
 			fmt.Println(err)
 			os.Exit(1)
 		}
-		var ih [20]byte
+		if len(infoHash) != 20 {
+			fmt.Println("Invalid info hash length")
+		}
+		ih := [20]byte{}
 		copy(ih[:], infoHash)
 
 		_, outPeers, err := peers.Peers(torrentInfo, ih)
@@ -329,7 +332,7 @@ func main() {
 			os.Exit(1)
 		}
 
-		fmt.Println("Peer ID:", peerData.PeerID)
+		fmt.Printf("Peer ID: %x\n", peerData.PeerID)
 	default:
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)

@@ -3,6 +3,7 @@ package utils
 import (
 	"crypto/rand"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	url2 "net/url"
@@ -161,25 +162,32 @@ func UnsupportedExactTopicType(t string) error {
 	return fmt.Errorf("unsupported exact topic type: %s", t)
 }
 
-func (et ExactTopic) Data() (string, error) {
+func (et ExactTopic) Data(decode bool) ([]byte, error) {
 	lastIdx := strings.LastIndex(string(et), ":") // find last
 	if lastIdx == -1 {
-		return "", errors.New("invalid exact topic format")
+		return nil, errors.New("invalid exact topic format")
 	}
 	topicType, topicData := string(et[:lastIdx]), string(et[lastIdx+1:])
 
 	topicTypeStripUrn, ok := strings.CutPrefix(topicType, "urn:")
 	if !ok {
-		return "", errors.New("invalid exact topic format")
+		return nil, errors.New("invalid exact topic format")
 	}
 
 	switch topicTypeStripUrn {
 	case "tree:tiger", "sha1", "bitprint", "ed2k", "aich", "kzhash", "btmh", "md5":
-		return "", UnsupportedExactTopicType(topicTypeStripUrn)
+		return nil, UnsupportedExactTopicType(topicTypeStripUrn)
 	case "btih":
-		return topicData, nil
+		if decode {
+			decodedInfo, err := hex.DecodeString(topicData)
+			if err != nil {
+				return nil, err
+			}
+			return decodedInfo, nil
+		}
+		return []byte(topicData), nil
 	default:
-		return "", fmt.Errorf("unknown exact topic type: %s", topicTypeStripUrn)
+		return nil, fmt.Errorf("unknown exact topic type: %s", topicTypeStripUrn)
 	}
 }
 
