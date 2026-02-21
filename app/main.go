@@ -7,11 +7,12 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/decode"
-	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/download"
-	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/handshake"
-	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/info"
-	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/peers"
+	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/decode"
+	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/download"
+	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/handshake"
+	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/info"
+	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/peers"
+	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/magnet/parser"
 	"github.com/codecrafters-io/bittorrent-starter-go/utils"
 )
 
@@ -264,6 +265,20 @@ func main() {
 			fmt.Println(err)
 			os.Exit(1)
 		}
+	case "magnet_parse":
+		url := os.Args[2]
+		params, err := parser.ParseMagnetLink(url)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		infoHash, err := params.ExactTopic[0].Data()
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		fmt.Printf("Tracker URL: %s\nInfo Hash: %s\n", params.AddressTracker, infoHash)
 	default:
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)

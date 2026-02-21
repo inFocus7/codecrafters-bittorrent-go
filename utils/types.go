@@ -4,6 +4,10 @@ import (
 	"crypto/rand"
 	"encoding/binary"
 	"errors"
+	"fmt"
+	url2 "net/url"
+	"strconv"
+	"strings"
 )
 
 type EncodeType int
@@ -136,4 +140,134 @@ func GeneratePeerID() [20]byte {
 		panic(err)
 	}
 	return [20]byte(id)
+}
+
+type ExactTopic string
+
+func ToExactTopicArray(topics []string) []ExactTopic {
+	exactTopics := make([]ExactTopic, len(topics))
+	for i, topic := range topics {
+		exactTopics[i] = ExactTopic(topic)
+	}
+	return exactTopics
+}
+
+func UnsupportedExactTopicType(t string) error {
+	return fmt.Errorf("unsupported exact topic type: %s", t)
+}
+
+func (et ExactTopic) Data() (string, error) {
+	lastIdx := strings.LastIndex(string(et), ":") // find last
+	if lastIdx == -1 {
+		return "", errors.New("invalid exact topic format")
+	}
+	topicType, topicData := string(et[:lastIdx]), string(et[lastIdx+1:])
+
+	topicTypeStripUrn, ok := strings.CutPrefix(topicType, "urn:")
+	if !ok {
+		return "", errors.New("invalid exact topic format")
+	}
+
+	switch topicTypeStripUrn {
+	case "tree:tiger", "sha1", "bitprint", "ed2k", "aich", "kzhash", "btmh", "md5":
+		return "", UnsupportedExactTopicType(topicTypeStripUrn)
+	case "btih":
+		return topicData, nil
+	default:
+		return "", fmt.Errorf("unknown exact topic type: %s", topicTypeStripUrn)
+	}
+}
+
+type MagnetParams struct {
+	// xt is not fully correct, technically, it can be ^xt(.[0-9]+)? for []string. for the challenge, we're only focusing on one
+	ExactTopic       []ExactTopic `json:"xt"`
+	DisplayName      string       `json:"dn,omitempty"`
+	ExactLength      int          `json:"xl,omitempty"`
+	AddressTracker   string       `json:"tr,omitempty"`
+	WebSeed          string       `json:"ws,omitempty"`
+	AcceptableSource string       `json:"as,omitempty"`
+	ExactSource      string       `json:"xs,omitempty"`
+	KeywordTopic     string       `json:"kt,omitempty"`
+	ManifestTopic    string       `json:"mt,omitempty"`
+	SelectOnly       []string     `json:"so,omitempty"`
+	Peer             string       `json:"x.pe,omitempty"` // does json support period? or should i format to x_pe?
+}
+
+// ParseMagnetLink parses a magnet link into a MagnetParams struct
+// It keeps the raw values. Use [MagnetLink].Decode to decode them into more useful types
+func ParseMagnetLink(url string) (*MagnetParams, error) {
+	if url == "" {
+		return nil, errors.New("magnet link cannot be empty")
+	}
+	if !strings.HasPrefix(url, "magnet:?") {
+		return nil, errors.New("invalid magnet link format (missing 'magnet:?')")
+	}
+
+	parsedUrl, err := url2.Parse(url)
+	if err != nil {
+		return nil, err
+	}
+
+	// could also marshal->unmarshal the query into MagnetParams, which would be simpler,
+	// but because query values are generic, they are []string, meaning we'd need to have MagnetParams
+	// assume []string for all its values. I don't want that little quirk, so I'm manually parsing.
+	params := &MagnetParams{}
+	query := parsedUrl.Query()
+
+	if xt, ok := query["xt"]; ok {
+		params.ExactTopic = []ExactTopic{
+			ExactTopic(xt[0]),
+		}
+	} else {
+		// check if it has xt.\d+
+		containsMulti := false
+		for i := 1; ; i++ {
+			if xt, ok := query["xt."+string(rune(i))]; ok {
+				params.ExactTopic = append(params.ExactTopic, ToExactTopicArray(xt)...)
+				containsMulti = true
+			} else {
+				break // reached the end of the query
+			}
+		}
+
+		if !containsMulti {
+			return nil, errors.New("missing 'xt' query parameter")
+		}
+	}
+	if dn, ok := query["dn"]; ok {
+		params.DisplayName = dn[0]
+	}
+	if xl, ok := query["xl"]; ok {
+		if xlInt, err := strconv.Atoi(xl[0]); err == nil {
+			params.ExactLength = xlInt
+		} else {
+			return nil, errors.New("invalid 'xl' query parameter")
+		}
+	}
+	if tr, ok := query["tr"]; ok {
+		params.AddressTracker = tr[0]
+	}
+	if ws, ok := query["ws"]; ok {
+		params.WebSeed = ws[0]
+	}
+	if as, ok := query["as"]; ok {
+		params.AcceptableSource = as[0]
+	}
+	if xs, ok := query["xs"]; ok {
+		params.ExactSource = xs[0]
+	}
+	if kt, ok := query["kt"]; ok {
+		params.KeywordTopic = kt[0]
+	}
+	if mt, ok := query["mt"]; ok {
+		params.ManifestTopic = mt[0]
+	}
+	if so, ok := query["so"]; ok {
+		params.SelectOnly = so
+	}
+	if xpe, ok := query["x.pe"]; ok {
+		params.Peer = xpe[0]
+	}
+
+	return params, nil
 }
