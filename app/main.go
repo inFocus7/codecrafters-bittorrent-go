@@ -12,6 +12,7 @@ import (
 	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/handshake"
 	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/info"
 	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/peers"
+	magnetHandshake "github.com/codecrafters-io/bittorrent-starter-go/app/commands/magnet/handshake"
 	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/magnet/parser"
 	"github.com/codecrafters-io/bittorrent-starter-go/utils"
 )
@@ -80,7 +81,7 @@ func main() {
 			}
 		}(conn)
 
-		handshakeData, err := handshake.Handshake(infoHash, conn, false)
+		handshakeData, err := handshake.Handshake(infoHash, conn, nil)
 		if err != nil {
 			fmt.Println(err)
 			os.Exit(1)
@@ -130,7 +131,7 @@ func main() {
 			}
 		}(conn)
 
-		_, err = handshake.Handshake(infoHash, conn, false)
+		_, err = handshake.Handshake(infoHash, conn, nil)
 		if err != nil {
 			fmt.Println(err)
 			os.Exit(1)
@@ -216,7 +217,7 @@ func main() {
 			}
 
 			conns[i] = conn
-			_, err = handshake.Handshake(infoHash, conn, false)
+			_, err = handshake.Handshake(infoHash, conn, nil)
 			if err != nil {
 				fmt.Println(err)
 				continue
@@ -255,7 +256,7 @@ func main() {
 				continue
 			}
 
-			// place data in appropriate place based on piece index
+			// place data in the appropriate place based on piece index
 			offset := i * torrentInfo.Info.PieceLength
 			copy(mergedData[offset:], data)
 		}
@@ -326,10 +327,27 @@ func main() {
 			}
 		}()
 
-		peerData, err := handshake.Handshake(ih, conn, true)
+		peerData, err := handshake.Handshake(ih, conn, []utils.Extension{utils.ExtensionMetadata})
 		if err != nil {
 			fmt.Println(err)
 			os.Exit(1)
+		}
+
+		// sending bitfield message safe to ignore (for now)
+
+		err = download.GetInitialBitfield(conn)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		if _, ok := peerData.Extensions[utils.ExtensionMetadata]; ok {
+			_, err = magnetHandshake.Handshake(conn, []utils.Extension{utils.ExtensionMetadata})
+			if err != nil {
+				fmt.Println(err)
+				os.Exit(1)
+			}
+			// after we have payload we'll want a peer exchacnge handshake (should be sending message, and retrieving + checking its extension ids
 		}
 
 		fmt.Printf("Peer ID: %x\n", peerData.PeerID)

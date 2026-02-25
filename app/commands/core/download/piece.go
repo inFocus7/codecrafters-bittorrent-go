@@ -15,7 +15,7 @@ import (
 
 const sizePerBlock = 16 * 1024
 
-func getMessage(conn net.Conn) (*utils.PeerMessage, error) {
+func GetMessage(conn net.Conn) (*utils.PeerMessage, error) {
 	// first 4 bytes are the length prefix (how long the message is)
 	lengthPrefix := make([]byte, 4)
 	_, err := io.ReadFull(conn, lengthPrefix)
@@ -26,7 +26,7 @@ func getMessage(conn net.Conn) (*utils.PeerMessage, error) {
 	// keep-alive message (length 0): skip and read next message
 	totalLength := int(binary.BigEndian.Uint32(lengthPrefix))
 	if totalLength == 0 {
-		return getMessage(conn)
+		return GetMessage(conn)
 	}
 
 	// next byte is the message ID
@@ -48,7 +48,7 @@ func getMessage(conn net.Conn) (*utils.PeerMessage, error) {
 	return &utils.PeerMessage{Length: lengthPrefix, ID: utils.PeerMessageID(messageID[0]), Data: payload}, nil
 }
 
-func sendMessage(conn net.Conn, message *utils.PeerMessage) error {
+func SendMessage(conn net.Conn, message *utils.PeerMessage) error {
 	_, err := conn.Write(message.Length)
 	if err != nil {
 		return err
@@ -66,7 +66,7 @@ func sendMessage(conn net.Conn, message *utils.PeerMessage) error {
 }
 
 func GetInitialBitfield(conn net.Conn) error {
-	msg, err := getMessage(conn)
+	msg, err := GetMessage(conn)
 	if err != nil {
 		return err
 	}
@@ -89,7 +89,7 @@ func GetInitialBitfield(conn net.Conn) error {
 
 func SendInterest(conn net.Conn) error {
 	message := utils.NewPeerMessage(utils.Interested, nil)
-	return sendMessage(conn, message)
+	return SendMessage(conn, message)
 }
 
 func WaitForUnchoke(conn net.Conn, timeout time.Duration) error {
@@ -105,7 +105,7 @@ func WaitForUnchoke(conn net.Conn, timeout time.Duration) error {
 		case <-timer.C:
 			return fmt.Errorf("timeout waiting for unchoke message")
 		default:
-			msg, err := getMessage(conn)
+			msg, err := GetMessage(conn)
 			if err != nil {
 				return err
 			}
@@ -191,7 +191,7 @@ func DownloadPiece(conn net.Conn, piece [20]byte, pieceSize int, pieceIndex int)
 		messagePayload = append(messagePayload, size...)
 
 		message := utils.NewPeerMessage(utils.Request, messagePayload)
-		if err := sendMessage(conn, message); err != nil {
+		if err := SendMessage(conn, message); err != nil {
 			return nil, err
 		}
 	}
@@ -200,7 +200,7 @@ func DownloadPiece(conn net.Conn, piece [20]byte, pieceSize int, pieceIndex int)
 	finalPayload := make([]byte, pieceSize)
 	received := 0
 	for received < len(payloadSizes) {
-		msg, err := getMessage(conn)
+		msg, err := GetMessage(conn)
 		if err != nil {
 			return nil, err
 		}

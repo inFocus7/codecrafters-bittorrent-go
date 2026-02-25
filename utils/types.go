@@ -35,6 +35,8 @@ const (
 	Cancel
 )
 
+const ExtensionMessageID = 20
+
 const KeepAlive = -1
 
 type PeerMessage struct {
@@ -106,21 +108,33 @@ func (mi *MetaInfo) IsMultiFile() bool {
 	return len(mi.Info.Files) > 0
 }
 
+type Extension string
+
+const (
+	ExtensionMetadata Extension = "ut_metadata"
+	PeerExchange      Extension = "ut_pex"
+	DontHave          Extension = "ut_donthave"
+	UploadOnly        Extension = "upload_only"
+)
+
 type PeerHandshakeData struct {
-	PeerID   [20]byte
-	InfoHash [20]byte
+	PeerID     [20]byte
+	InfoHash   [20]byte
+	Extensions map[Extension]struct{}
 }
 
-func GeneratePeerHandshake(data *PeerHandshakeData, supportMagnetExtension bool) [68]byte {
+func GeneratePeerHandshake(data *PeerHandshakeData) [68]byte {
 	var out [68]byte
 
 	out[0] = 19
 	copy(out[1:], "BitTorrent protocol")
 	// 8 reserved bytes (20:28)
-	if supportMagnetExtension {
-		// 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
-		// the 20th bit from right should be set to 1
-		out[25] |= 1 << 4
+	if data.Extensions != nil {
+		if _, ok := data.Extensions[ExtensionMetadata]; ok {
+			// 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+			// the 20th bit from right should be set to 1
+			out[25] |= 1 << 4
+		}
 	}
 	copy(out[28:], data.InfoHash[:])
 	copy(out[48:], data.PeerID[:])
@@ -128,15 +142,33 @@ func GeneratePeerHandshake(data *PeerHandshakeData, supportMagnetExtension bool)
 	return out
 }
 
+type HandshakeMessage struct {
+	M      map[Extension]int `json:"m,omitempty"`
+	P      int               `json:"p,omitempty"`      // local tcp listening port
+	V      string            `json:"v,omitempty"`      // client name & version utf-8 str
+	YourIP string            `json:"yourip,omitempty"` // compact rep of local ip
+	IPv6   *[16]byte         `json:"ipv6,omitempty"`   // optional if peer has ipv6
+	IPv4   *[4]byte          `json:"ipv4,omitempty"`   // optional if peer has ipv4
+	ReqQ   int               `json:"reqq,omitempty"`   // number of outstanding requests client supports without dropping
+}
+
 func ParsePeerHandshake(handshake []byte) (*PeerHandshakeData, error) {
 	if len(handshake) != 68 {
 		return nil, errors.New("invalid handshake length")
 	}
 
-	return &PeerHandshakeData{
-		InfoHash: [20]byte(handshake[28:48]),
-		PeerID:   [20]byte(handshake[48:]),
-	}, nil
+	peerHandshake := &PeerHandshakeData{
+		InfoHash:   [20]byte(handshake[28:48]),
+		PeerID:     [20]byte(handshake[48:]),
+		Extensions: make(map[Extension]struct{}),
+	}
+
+	// check if metadata extension is enabled (20th bit from right of 8 reserved bytes)
+	if handshake[25]&(1<<4) != 0 {
+		peerHandshake.Extensions[ExtensionMetadata] = struct{}{}
+	}
+
+	return peerHandshake, nil
 }
 
 func GeneratePeerID() [20]byte {
