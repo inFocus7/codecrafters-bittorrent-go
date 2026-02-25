@@ -5,10 +5,10 @@ import (
 	"os"
 
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/meta"
-	"github.com/codecrafters-io/bittorrent-starter-go/utils"
+	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
 
-func Info(file string) (*utils.MetaInfo, [20]byte, error) {
+func Info(file string) (*types.MetaInfo, [20]byte, error) {
 	var infoHash [20]byte
 
 	// read file contents

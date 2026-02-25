@@ -15,6 +15,7 @@ import (
 	magnetHandshake "github.com/codecrafters-io/bittorrent-starter-go/app/commands/magnet/handshake"
 	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/magnet/parser"
 	"github.com/codecrafters-io/bittorrent-starter-go/utils"
+	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
 
 // todo use cobra or some other cli helper for nicer configuration of commands
@@ -327,7 +328,7 @@ func main() {
 			}
 		}()
 
-		peerData, err := handshake.Handshake(ih, conn, []utils.Extension{utils.ExtensionMetadata})
+		peerData, err := handshake.Handshake(ih, conn, []types.Extension{types.ExtensionMetadata})
 		if err != nil {
 			fmt.Println(err)
 			os.Exit(1)
@@ -341,16 +342,25 @@ func main() {
 			os.Exit(1)
 		}
 
-		if _, ok := peerData.Extensions[utils.ExtensionMetadata]; ok {
-			_, err = magnetHandshake.Handshake(conn, []utils.Extension{utils.ExtensionMetadata})
+		var peerHandshake *types.HandshakeMessage
+		if _, ok := peerData.Extensions[types.ExtensionMetadata]; ok {
+			extMessage, err := magnetHandshake.Handshake(conn, []types.Extension{types.ExtensionMetadata})
 			if err != nil {
 				fmt.Println(err)
 				os.Exit(1)
 			}
 			// after we have payload we'll want a peer exchacnge handshake (should be sending message, and retrieving + checking its extension ids
+			peerHandshake, err = utils.ParseExtensionMessage(extMessage)
+			if err != nil {
+				fmt.Println(err)
+				os.Exit(1)
+			}
 		}
 
 		fmt.Printf("Peer ID: %x\n", peerData.PeerID)
+		if peerHandshake != nil {
+			fmt.Printf("Peer Metadata Extension ID: %d\n", peerHandshake.M[types.ExtensionMetadata])
+		}
 	default:
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)

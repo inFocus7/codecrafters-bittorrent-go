@@ -4,20 +4,20 @@ import (
 	"fmt"
 	"net"
 
-	"github.com/codecrafters-io/bittorrent-starter-go/utils"
+	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
 
-func Handshake(infoHash [20]byte, conn net.Conn, supportedExtensions []utils.Extension) (*utils.PeerHandshakeData, error) {
-	handshakeData := &utils.PeerHandshakeData{
+func Handshake(infoHash [20]byte, conn net.Conn, supportedExtensions []types.Extension) (*types.PeerHandshakeData, error) {
+	handshakeData := &types.PeerHandshakeData{
 		InfoHash:   infoHash,
-		PeerID:     utils.GeneratePeerID(),
-		Extensions: map[utils.Extension]struct{}{},
+		PeerID:     types.GeneratePeerID(),
+		Extensions: map[types.Extension]struct{}{},
 	}
 	for _, ext := range supportedExtensions {
 		handshakeData.Extensions[ext] = struct{}{}
 	}
 
-	clientHandshake := utils.GeneratePeerHandshake(handshakeData)
+	clientHandshake := types.GeneratePeerHandshake(handshakeData)
 	_, err := conn.Write(clientHandshake[:])
 	if err != nil {
 		return nil, fmt.Errorf("failed to send handshake: %w", err)
@@ -30,7 +30,7 @@ func Handshake(infoHash [20]byte, conn net.Conn, supportedExtensions []utils.Ext
 		return nil, fmt.Errorf("failed to read handshake response: %w", err)
 	}
 
-	remoteHandshake, err := utils.ParsePeerHandshake(handshakeResponse)
+	remoteHandshake, err := types.ParsePeerHandshake(handshakeResponse)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse handshake response: %w", err)
 	}

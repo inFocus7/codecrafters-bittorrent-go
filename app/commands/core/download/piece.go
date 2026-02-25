@@ -8,14 +8,14 @@ import (
 	"net"
 	"time"
 
-	"github.com/codecrafters-io/bittorrent-starter-go/utils"
+	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
 
 // todo may want to refactor since this makes more sense being in 'peers' pkg, naming-wise.
 
 const sizePerBlock = 16 * 1024
 
-func GetMessage(conn net.Conn) (*utils.PeerMessage, error) {
+func GetMessage(conn net.Conn) (*types.PeerMessage, error) {
 	// first 4 bytes are the length prefix (how long the message is)
 	lengthPrefix := make([]byte, 4)
 	_, err := io.ReadFull(conn, lengthPrefix)
@@ -45,10 +45,10 @@ func GetMessage(conn net.Conn) (*utils.PeerMessage, error) {
 		return nil, err
 	}
 
-	return &utils.PeerMessage{Length: lengthPrefix, ID: utils.PeerMessageID(messageID[0]), Data: payload}, nil
+	return &types.PeerMessage{Length: lengthPrefix, ID: types.PeerMessageID(messageID[0]), Data: payload}, nil
 }
 
-func SendMessage(conn net.Conn, message *utils.PeerMessage) error {
+func SendMessage(conn net.Conn, message *types.PeerMessage) error {
 	_, err := conn.Write(message.Length)
 	if err != nil {
 		return err
@@ -71,7 +71,7 @@ func GetInitialBitfield(conn net.Conn) error {
 		return err
 	}
 
-	if msg.ID != utils.Bitfield {
+	if msg.ID != types.Bitfield {
 		return fmt.Errorf("expected bitfield message, got %v", msg.ID)
 	}
 
@@ -88,7 +88,7 @@ func GetInitialBitfield(conn net.Conn) error {
 }
 
 func SendInterest(conn net.Conn) error {
-	message := utils.NewPeerMessage(utils.Interested, nil)
+	message := types.NewPeerMessage(types.Interested, nil)
 	return SendMessage(conn, message)
 }
 
@@ -110,7 +110,7 @@ func WaitForUnchoke(conn net.Conn, timeout time.Duration) error {
 				return err
 			}
 
-			if msg.ID == utils.Unchoke {
+			if msg.ID == types.Unchoke {
 				return nil
 			}
 
@@ -120,7 +120,7 @@ func WaitForUnchoke(conn net.Conn, timeout time.Duration) error {
 	}
 }
 
-func GetPieceInfo(info *utils.MetaInfo, pieceIdx int) ([20]byte, int, error) {
+func GetPieceInfo(info *types.MetaInfo, pieceIdx int) ([20]byte, int, error) {
 	piece := [20]byte{}
 
 	numPieces := len(info.Info.Pieces) / 20
@@ -141,7 +141,7 @@ func GetPieceInfo(info *utils.MetaInfo, pieceIdx int) ([20]byte, int, error) {
 	return piece, pieceSize, nil
 }
 
-func GetPiecesInfo(info *utils.MetaInfo) ([][20]byte, []int, error) {
+func GetPiecesInfo(info *types.MetaInfo) ([][20]byte, []int, error) {
 	numPieces := len(info.Info.Pieces) / 20
 	if numPieces == 0 {
 		return nil, nil, fmt.Errorf("no pieces found")
@@ -190,7 +190,7 @@ func DownloadPiece(conn net.Conn, piece [20]byte, pieceSize int, pieceIndex int)
 		messagePayload := append(messageIndex, offset...)
 		messagePayload = append(messagePayload, size...)
 
-		message := utils.NewPeerMessage(utils.Request, messagePayload)
+		message := types.NewPeerMessage(types.Request, messagePayload)
 		if err := SendMessage(conn, message); err != nil {
 			return nil, err
 		}
@@ -204,7 +204,7 @@ func DownloadPiece(conn net.Conn, piece [20]byte, pieceSize int, pieceIndex int)
 		if err != nil {
 			return nil, err
 		}
-		if msg.ID != utils.Piece {
+		if msg.ID != types.Piece {
 			continue
 		}
 		idx := binary.BigEndian.Uint32(msg.Data[:4])

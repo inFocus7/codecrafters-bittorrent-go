@@ -1,9 +1,9 @@
 package parser
 
 import (
-	"github.com/codecrafters-io/bittorrent-starter-go/utils"
+	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
 
-func ParseMagnetLink(url string) (*utils.MagnetParams, error) {
-	return utils.ParseMagnetLink(url)
+func ParseMagnetLink(url string) (*types.MagnetParams, error) {
+	return types.ParseMagnetLink(url)
 }

@@ -9,10 +9,10 @@ import (
 
 	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/download"
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencoding/encoder"
-	"github.com/codecrafters-io/bittorrent-starter-go/utils"
+	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
 
-func WaitForExtensionHandshake(conn net.Conn, timeout time.Duration) (*utils.PeerMessage, error) {
+func WaitForExtensionHandshake(conn net.Conn, timeout time.Duration) (*types.ExtensionMessage, error) {
 	if timeout <= 0 {
 		timeout = 5 * time.Second
 	}
@@ -30,8 +30,11 @@ func WaitForExtensionHandshake(conn net.Conn, timeout time.Duration) (*utils.Pee
 				return nil, err
 			}
 
-			if msg.ID == utils.ExtensionMessageID {
-				return msg, nil
+			if msg.ID == types.ExtensionMessageID {
+				return &types.ExtensionMessage{
+					ID:   msg.Data[0],
+					Data: msg.Data[1:],
+				}, nil
 			}
 
 			// avoid blowing up server
@@ -40,9 +43,9 @@ func WaitForExtensionHandshake(conn net.Conn, timeout time.Duration) (*utils.Pee
 	}
 }
 
-func Handshake(conn net.Conn, extensions []utils.Extension) (*utils.PeerHandshakeData, error) {
-	handshake := utils.HandshakeMessage{
-		M: make(map[utils.Extension]int),
+func Handshake(conn net.Conn, extensions []types.Extension) (*types.ExtensionMessage, error) {
+	handshake := types.HandshakeMessage{
+		M: make(map[types.Extension]int),
 	}
 	for i, ext := range extensions {
 		handshake.M[ext] = i + 1 // unique id for each extension
@@ -69,7 +72,7 @@ func Handshake(conn net.Conn, extensions []utils.Extension) (*utils.PeerHandshak
 	payload[0] = 0
 	copy(payload[1:], bencodedHandshake)
 
-	message := utils.NewPeerMessage(utils.ExtensionMessageID, payload)
+	message := types.NewPeerMessage(types.ExtensionMessageID, payload)
 	// send message
 	err = download.SendMessage(conn, message)
 	if err != nil {
@@ -77,10 +80,5 @@ func Handshake(conn net.Conn, extensions []utils.Extension) (*utils.PeerHandshak
 	}
 
 	// receive extension handshake response
-	//_, err = WaitForExtensionHandshake(conn, 15*time.Second)
-	//if err != nil {
-	//	return nil, err
-	//}
-
-	return nil, nil
+	return WaitForExtensionHandshake(conn, 15*time.Second)
 }

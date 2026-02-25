@@ -8,10 +8,10 @@ import (
 
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencoding/decoder"
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencoding/encoder"
-	"github.com/codecrafters-io/bittorrent-starter-go/utils"
+	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
 
-func GetMetadataFromTorrent(contents []byte) (*utils.MetaInfo, error) {
+func GetMetadataFromTorrent(contents []byte) (*types.MetaInfo, error) {
 	decoded, _, err := decoder.Decode(string(contents))
 	if err != nil {
 		return nil, err
@@ -36,7 +36,7 @@ func GetMetadataFromTorrent(contents []byte) (*utils.MetaInfo, error) {
 	return torrentInfo, nil
 }
 
-func GetInfoHash(mi *utils.MetaInfo) ([20]byte, error) {
+func GetInfoHash(mi *types.MetaInfo) ([20]byte, error) {
 	// Convert TorrentInfo struct to expected bencoding map
 	infoMap := map[string]interface{}{
 		"name":         mi.Info.Name,
@@ -59,7 +59,7 @@ func GetInfoHash(mi *utils.MetaInfo) ([20]byte, error) {
 	return sha1.Sum(bencodedInfo), nil
 }
 
-func toMetaInfo(decoded map[string]interface{}) (*utils.MetaInfo, error) {
+func toMetaInfo(decoded map[string]interface{}) (*types.MetaInfo, error) {
 	announce, err := getAnnouncement(decoded)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode announce: %v", err)
@@ -70,7 +70,7 @@ func toMetaInfo(decoded map[string]interface{}) (*utils.MetaInfo, error) {
 		return nil, fmt.Errorf("failed to decode info: %v", err)
 	}
 
-	return &utils.MetaInfo{
+	return &types.MetaInfo{
 		Announce: announce,
 		Info:     info,
 	}, nil
@@ -86,8 +86,8 @@ func getAnnouncement(decoded map[string]interface{}) (string, error) {
 	return string(announceStripped), nil
 }
 
-func getInfo(decoded map[string]interface{}) (utils.TorrentInfo, error) {
-	torrentInfo := utils.TorrentInfo{}
+func getInfo(decoded map[string]interface{}) (types.TorrentInfo, error) {
+	torrentInfo := types.TorrentInfo{}
 
 	anyInfo, ok := decoded["info"].(map[string]interface{})
 	if !ok {
@@ -115,9 +115,9 @@ func getInfo(decoded map[string]interface{}) (utils.TorrentInfo, error) {
 
 	// todo: verify this works
 	if files, ok := anyInfo["files"].([]interface{}); ok {
-		torrentInfo.Files = make([]utils.File, len(files))
+		torrentInfo.Files = make([]types.File, len(files))
 		for i, file := range files {
-			torrentInfo.Files[i] = utils.File{Path: file.([]string)}
+			torrentInfo.Files[i] = types.File{Path: file.([]string)}
 		}
 	}
 

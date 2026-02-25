@@ -11,16 +11,17 @@ import (
 
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencoding/decoder"
 	"github.com/codecrafters-io/bittorrent-starter-go/utils"
+	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
 
-func Peers(torrentInfo *utils.MetaInfo, infoHash [20]byte) (int, []string, error) {
+func Peers(torrentInfo *types.MetaInfo, infoHash [20]byte) (int, []string, error) {
 	trackerUrl := torrentInfo.Announce
 
 	client := http.Client{
 		Timeout: 30 * time.Second,
 	}
 
-	cid := utils.GeneratePeerID()
+	cid := types.GeneratePeerID()
 
 	// hacky...
 	l := *torrentInfo.Info.Length

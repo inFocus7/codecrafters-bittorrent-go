@@ -2,9 +2,13 @@ package utils
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"time"
+
+	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/decode"
+	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
 
 // PercentEncode performs a full percent encoding of an array (e.g. for info_hash query parameter)
@@ -30,4 +34,18 @@ func DialPeer(peer string) (net.Conn, error) {
 	// we do not close the connection here, it should be closed by the callers
 
 	return conn, nil
+}
+
+func ParseExtensionMessage(peerMessage *types.ExtensionMessage) (*types.HandshakeMessage, error) {
+	decodedData, err := decode.Decode(string(peerMessage.Data))
+	if err != nil {
+		return nil, err
+	}
+
+	var msg *types.HandshakeMessage
+	if err = json.Unmarshal(decodedData, &msg); err != nil {
+		return nil, err
+	}
+
+	return msg, nil
 }

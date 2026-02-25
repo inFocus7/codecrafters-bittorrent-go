@@ -1,4 +1,4 @@
-package utils
+package types
 
 import (
 	"crypto/rand"
@@ -43,6 +43,11 @@ type PeerMessage struct {
 	Length []byte
 	ID     PeerMessageID
 	Data   []byte
+}
+
+type ExtensionMessage struct {
+	ID   byte
+	Data []byte
 }
 
 func NewPeerMessage(id PeerMessageID, data []byte) *PeerMessage {
