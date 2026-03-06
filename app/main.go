@@ -14,6 +14,7 @@ import (
 	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/peers"
 	magnetHandshake "github.com/codecrafters-io/bittorrent-starter-go/app/commands/magnet/handshake"
 	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/magnet/parser"
+	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencoding/encoder"
 	"github.com/codecrafters-io/bittorrent-starter-go/utils"
 	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
@@ -361,6 +362,112 @@ func main() {
 		if peerHandshake != nil {
 			fmt.Printf("Peer Metadata Extension ID: %d\n", peerHandshake.M[types.ExtensionMetadata])
 		}
+	case "magnet_info":
+		url := os.Args[2]
+		params, err := parser.ParseMagnetLink(url)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		torrentInfo, err := params.ToMetaInfo()
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		infoHash, err := params.ExactTopic[0].Data(true)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		if len(infoHash) != 20 {
+			fmt.Println("Invalid info hash length")
+		}
+		ih := [20]byte{}
+		copy(ih[:], infoHash)
+
+		_, outPeers, err := peers.Peers(torrentInfo, ih)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		if len(outPeers) == 0 {
+			fmt.Println("No peers found")
+			os.Exit(1)
+		}
+
+		conn, err := utils.DialPeer(outPeers[0])
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		defer func() {
+			if err := conn.Close(); err != nil {
+				fmt.Println(err)
+				os.Exit(1)
+			}
+		}()
+
+		peerData, err := handshake.Handshake(ih, conn, []types.Extension{types.ExtensionMetadata})
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		// sending bitfield message safe to ignore (for now)
+
+		err = download.GetInitialBitfield(conn)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		var peerHandshake *types.HandshakeMessage
+		if _, ok := peerData.Extensions[types.ExtensionMetadata]; ok {
+			extMessage, err := magnetHandshake.Handshake(conn, []types.Extension{types.ExtensionMetadata})
+			if err != nil {
+				fmt.Println(err)
+				os.Exit(1)
+			}
+			// after we have payload we'll want a peer exchacnge handshake (should be sending message, and retrieving + checking its extension ids
+			peerHandshake, err = utils.ParseExtensionMessage(extMessage)
+			if err != nil {
+				fmt.Println(err)
+				os.Exit(1)
+			}
+		}
+
+		if peerHandshake == nil {
+			fmt.Println("Peer does not support metadata extension")
+			os.Exit(1)
+		}
+
+		// send metadata request message [peerExtensionMessageId, content...]
+		msgPayload := map[string]interface{}{ // should make into a defined struct, but code is already pretty ugly so will want to do major refactoring...
+			"msg_type": int(types.MetadataRequestMessage),
+			"piece":    0,
+		}
+		bencodedMsgPayload, err := encoder.Encode(msgPayload)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		payload := make([]byte, len(bencodedMsgPayload)+1)
+		payload[0] = byte(peerHandshake.M[types.ExtensionMetadata])
+		copy(payload[1:], bencodedMsgPayload)
+		reqMessage := types.NewPeerMessage(types.ExtensionMessageID, payload)
+		err = download.SendMessage(conn, reqMessage)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		fmt.Printf("Tracker URL: %s\n", torrentInfo.Announce)
+		fmt.Printf("Length: %d\n", *torrentInfo.Info.Length)
+		fmt.Printf("Info Hash: %x\n", ih)
+		fmt.Printf("Piece Length: %d\n", torrentInfo.Info.PieceLength)
+		fmt.Printf("Piece Hashes: %x\n", torrentInfo.Info.Pieces)
 	default:
 		fmt.Println("Unknown command: " + command)
 		os.Exit(1)

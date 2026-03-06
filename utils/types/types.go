@@ -39,6 +39,14 @@ const ExtensionMessageID = 20
 
 const KeepAlive = -1
 
+type MetadataExtensionMessageType int
+
+const (
+	MetadataRequestMessage MetadataExtensionMessageType = iota
+	MetadataDataMessage
+	MetadataRejectMessage
+)
+
 type PeerMessage struct {
 	Length []byte
 	ID     PeerMessageID
