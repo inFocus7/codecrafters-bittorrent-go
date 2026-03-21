@@ -6,9 +6,9 @@ import (
 	"strings"
 )
 
-func decodeDictionary(bencodedString string) (map[string]interface{}, int, error) {
+func decodeDictionary(bencodedString string) (map[string]any, int, error) {
 	//keys := make([]string, 0)
-	res := make(map[string]interface{})
+	res := make(map[string]any)
 	ptr := 1 // start at right of 'd'
 	foundE := false
 	for ptr < len(bencodedString) {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net"
 	"os"
@@ -14,7 +15,9 @@ import (
 	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/peers"
 	magnetHandshake "github.com/codecrafters-io/bittorrent-starter-go/app/commands/magnet/handshake"
 	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/magnet/parser"
+	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencoding/decoder"
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencoding/encoder"
+	"github.com/codecrafters-io/bittorrent-starter-go/pkg/meta"
 	"github.com/codecrafters-io/bittorrent-starter-go/utils"
 	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
@@ -151,7 +154,7 @@ func main() {
 			os.Exit(1)
 		}
 
-		err = download.WaitForUnchoke(conn, 15*time.Second)
+		_, err = utils.WaitForMessage(conn, 15*time.Second, types.Unchoke)
 		if err != nil {
 			fmt.Println(err)
 			os.Exit(1)
@@ -237,7 +240,7 @@ func main() {
 				continue
 			}
 
-			err = download.WaitForUnchoke(conn, 15*time.Second)
+			_, err = utils.WaitForMessage(conn, 15*time.Second, types.Unchoke)
 			if err != nil {
 				fmt.Println(err)
 				continue
@@ -444,7 +447,7 @@ func main() {
 		}
 
 		// send metadata request message [peerExtensionMessageId, content...]
-		msgPayload := map[string]interface{}{ // should make into a defined struct, but code is already pretty ugly so will want to do major refactoring...
+		msgPayload := map[string]any{ // should make into a defined struct, but code is already pretty ugly so will want to do major refactoring...
 			"msg_type": int(types.MetadataRequestMessage),
 			"piece":    0,
 		}
@@ -454,14 +457,57 @@ func main() {
 			os.Exit(1)
 		}
 		payload := make([]byte, len(bencodedMsgPayload)+1)
-		payload[0] = byte(peerHandshake.M[types.ExtensionMetadata])
+		peerExtensionID := peerHandshake.M[types.ExtensionMetadata]
+		payload[0] = byte(peerExtensionID)
 		copy(payload[1:], bencodedMsgPayload)
 		reqMessage := types.NewPeerMessage(types.ExtensionMessageID, payload)
-		err = download.SendMessage(conn, reqMessage)
+		if downloadErr := download.SendMessage(conn, reqMessage); downloadErr != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		// todo: get response
+		dataResp, err := utils.WaitForMessage(conn, 15*time.Second, types.ExtensionMessageID)
 		if err != nil {
 			fmt.Println(err)
 			os.Exit(1)
 		}
+
+		decodedResp, offset, err := decoder.Decode(string(dataResp.Data[1:])) // skipping first byte which is the peer extension id
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		jsonDecodedResp, err := json.Marshal(decodedResp)
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+		var resp types.MetadataResponse
+		if err := json.Unmarshal(jsonDecodedResp, &resp); err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		fmt.Println("decoded resp", string(jsonDecodedResp))
+		fmt.Println("resp struct", resp)
+
+		// using the offset, get the info dictionary data.
+		metadataPieceContents := dataResp.Data[offset+1:]
+		decodedMetadataPiece, _, err := decoder.Decode(string(metadataPieceContents))
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		torrentInfo.Info, err = meta.GetInfo(map[string]any{"info": decodedMetadataPiece})
+		if err != nil {
+			fmt.Println(err)
+			os.Exit(1)
+		}
+
+		fmt.Printf("Decoded torrent info: %+v\n", torrentInfo)
 
 		fmt.Printf("Tracker URL: %s\n", torrentInfo.Announce)
 		fmt.Printf("Length: %d\n", *torrentInfo.Info.Length)

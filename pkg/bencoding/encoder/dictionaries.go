@@ -5,15 +5,15 @@ import (
 	"sort"
 )
 
-func isDictionary(data interface{}) bool {
-	if _, ok := data.(map[string]interface{}); ok {
+func isDictionary(data any) bool {
+	if _, ok := data.(map[string]any); ok {
 		return true
 	}
 	return false
 }
 
-func encodeDictionary(data interface{}) ([]byte, error) {
-	content, ok := data.(map[string]interface{})
+func encodeDictionary(data any) ([]byte, error) {
+	content, ok := data.(map[string]any)
 	if !ok {
 		return nil, fmt.Errorf("data is not a dictionary")
 	}

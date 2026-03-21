@@ -9,39 +9,9 @@ import (
 
 	"github.com/codecrafters-io/bittorrent-starter-go/app/commands/core/download"
 	"github.com/codecrafters-io/bittorrent-starter-go/pkg/bencoding/encoder"
+	"github.com/codecrafters-io/bittorrent-starter-go/utils"
 	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
-
-func WaitForExtensionHandshake(conn net.Conn, timeout time.Duration) (*types.ExtensionMessage, error) {
-	if timeout <= 0 {
-		timeout = 5 * time.Second
-	}
-
-	timer := time.NewTimer(timeout)
-	defer timer.Stop()
-
-	for {
-		select {
-		case <-timer.C:
-			return nil, fmt.Errorf("timeout waiting for extension handshake message")
-		default:
-			msg, err := download.GetMessage(conn)
-			if err != nil {
-				return nil, err
-			}
-
-			if msg.ID == types.ExtensionMessageID {
-				return &types.ExtensionMessage{
-					ID:   msg.Data[0],
-					Data: msg.Data[1:],
-				}, nil
-			}
-
-			// avoid blowing up server
-			time.Sleep(100 * time.Millisecond)
-		}
-	}
-}
 
 func Handshake(conn net.Conn, extensions []types.Extension) (*types.ExtensionMessage, error) {
 	handshake := types.HandshakeMessage{
@@ -56,7 +26,7 @@ func Handshake(conn net.Conn, extensions []types.Extension) (*types.ExtensionMes
 		fmt.Println(err)
 		os.Exit(1)
 	}
-	extHandshakeMap := make(map[string]interface{})
+	extHandshakeMap := make(map[string]any)
 	err = json.Unmarshal(data, &extHandshakeMap)
 	if err != nil {
 		fmt.Println(err)
@@ -80,5 +50,12 @@ func Handshake(conn net.Conn, extensions []types.Extension) (*types.ExtensionMes
 	}
 
 	// receive extension handshake response
-	return WaitForExtensionHandshake(conn, 15*time.Second)
+	extMessage, err := utils.WaitForMessage(conn, 15*time.Second, types.ExtensionMessageID)
+	if err != nil {
+		return nil, err
+	}
+	return &types.ExtensionMessage{
+		ID:   extMessage.Data[0],
+		Data: extMessage.Data[1:],
+	}, nil
 }

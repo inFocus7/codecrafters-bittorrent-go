@@ -60,7 +60,7 @@ func Peers(torrentInfo *types.MetaInfo, infoHash [20]byte) (int, []string, error
 		return -1, nil, fmt.Errorf("failed to decode peers response: %w", err)
 	}
 
-	mapDecodedResp, ok := decodedResp.(map[string]interface{})
+	mapDecodedResp, ok := decodedResp.(map[string]any)
 	if !ok {
 		return -1, nil, fmt.Errorf("decoded peers response is not a dictionary")
 	}

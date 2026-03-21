@@ -6,7 +6,7 @@ import (
 	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
 
-func Encode(data interface{}) ([]byte, error) {
+func Encode(data any) ([]byte, error) {
 	switch getType(data) {
 	case types.ByteStringEncode:
 		return encodeByteString(data)
@@ -21,7 +21,7 @@ func Encode(data interface{}) ([]byte, error) {
 	}
 }
 
-func getType(data interface{}) types.EncodeType {
+func getType(data any) types.EncodeType {
 	if isByteString(data) {
 		return types.ByteStringEncode
 	}

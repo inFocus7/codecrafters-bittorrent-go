@@ -10,7 +10,7 @@ func TestDecodeList(t *testing.T) {
 	tests := []struct {
 		name    string
 		input   string
-		output  []interface{}
+		output  []any
 		offset  int
 		wantErr bool
 		errMsg  string
@@ -18,19 +18,19 @@ func TestDecodeList(t *testing.T) {
 		{
 			name:   "decodes empty list",
 			input:  "le",
-			output: []interface{}{},
+			output: []any{},
 			offset: 2,
 		},
 		{
 			name:   "decodes list with one element",
 			input:  "li1ee",
-			output: []interface{}{1},
+			output: []any{1},
 			offset: 5,
 		},
 		{
 			name:  "decodes list with multiple elements",
 			input: "l7:bencodei-20ee",
-			output: []interface{}{
+			output: []any{
 				json.RawMessage(`"bencode"`),
 				-20,
 			},
@@ -39,7 +39,7 @@ func TestDecodeList(t *testing.T) {
 		{
 			name:  "decodes complex list",
 			input: "li1el5:helloi-50eel2:hiee",
-			output: []interface{}{
+			output: []any{
 				1,
 				[]any{json.RawMessage(`"hello"`), -50},
 				[]any{json.RawMessage(`"hi"`)},
@@ -49,7 +49,7 @@ func TestDecodeList(t *testing.T) {
 		{
 			name:  "decodes partial list",
 			input: "li1e5:helloei1e",
-			output: []interface{}{
+			output: []any{
 				1,
 				json.RawMessage(`"hello"`),
 			},

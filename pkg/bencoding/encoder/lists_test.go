@@ -8,29 +8,29 @@ import (
 func TestEncodeLists(t *testing.T) {
 	tests := []struct {
 		name    string
-		input   interface{}
+		input   any
 		want    []byte
 		wantErr bool
 		errMsg  string
 	}{
 		{
 			name:  "encodes empty list",
-			input: []interface{}{},
+			input: []any{},
 			want:  []byte(`le`),
 		},
 		{
 			name:  "encodes list with one element",
-			input: []interface{}{1},
+			input: []any{1},
 			want:  []byte(`li1ee`),
 		},
 		{
 			name:  "encodes list with multiple elements",
-			input: []interface{}{1, 2, 3},
+			input: []any{1, 2, 3},
 			want:  []byte(`li1ei2ei3ee`),
 		},
 		{
 			name:  "encodes list with nested elements",
-			input: []interface{}{1, []interface{}{2, 3}},
+			input: []any{1, []any{2, 3}},
 			want:  []byte(`li1eli2ei3eee`),
 		},
 		{

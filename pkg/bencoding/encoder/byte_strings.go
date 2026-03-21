@@ -2,7 +2,7 @@ package encoder
 
 import "fmt"
 
-func isByteString(data interface{}) bool {
+func isByteString(data any) bool {
 	// allow for strings & raw byte slices to be encoded as byte strings
 	if _, ok := data.(string); ok {
 		return true
@@ -13,7 +13,7 @@ func isByteString(data interface{}) bool {
 	return false
 }
 
-func encodeByteString(data interface{}) ([]byte, error) {
+func encodeByteString(data any) ([]byte, error) {
 	// encoded byte strings are in the form "<length>:<content>"
 	var content []byte
 	if b, ok := data.([]byte); ok {

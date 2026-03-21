@@ -4,7 +4,7 @@ import (
 	"fmt"
 )
 
-func isInteger(data interface{}) bool {
+func isInteger(data any) bool {
 	if _, ok := data.(int); ok { // why is '1' a float 64
 		return true
 	}
@@ -17,7 +17,7 @@ func isInteger(data interface{}) bool {
 	return false
 }
 
-func encodeInteger(data interface{}) ([]byte, error) {
+func encodeInteger(data any) ([]byte, error) {
 	switch data.(type) {
 	case float64:
 		data = int(data.(float64))

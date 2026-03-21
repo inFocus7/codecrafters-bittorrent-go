@@ -18,7 +18,7 @@ func GetMetadataFromTorrent(contents []byte) (*types.MetaInfo, error) {
 	}
 
 	// it should be a bencoded dictionary
-	vagueDict, ok := decoded.(map[string]interface{})
+	vagueDict, ok := decoded.(map[string]any)
 	if !ok {
 		return nil, errors.New("decoded value is not a dictionary")
 	}
@@ -38,7 +38,7 @@ func GetMetadataFromTorrent(contents []byte) (*types.MetaInfo, error) {
 
 func GetInfoHash(mi *types.MetaInfo) ([20]byte, error) {
 	// Convert TorrentInfo struct to expected bencoding map
-	infoMap := map[string]interface{}{
+	infoMap := map[string]any{
 		"name":         mi.Info.Name,
 		"piece length": mi.Info.PieceLength,
 		"pieces":       mi.Info.Pieces,
@@ -59,13 +59,13 @@ func GetInfoHash(mi *types.MetaInfo) ([20]byte, error) {
 	return sha1.Sum(bencodedInfo), nil
 }
 
-func toMetaInfo(decoded map[string]interface{}) (*types.MetaInfo, error) {
+func toMetaInfo(decoded map[string]any) (*types.MetaInfo, error) {
 	announce, err := getAnnouncement(decoded)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode announce: %v", err)
 	}
 
-	info, err := getInfo(decoded)
+	info, err := GetInfo(decoded)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode info: %v", err)
 	}
@@ -76,7 +76,7 @@ func toMetaInfo(decoded map[string]interface{}) (*types.MetaInfo, error) {
 	}, nil
 }
 
-func getAnnouncement(decoded map[string]interface{}) (string, error) {
+func getAnnouncement(decoded map[string]any) (string, error) {
 	announce, ok := decoded["announce"].(json.RawMessage)
 	if !ok {
 		return "", errors.New(fmt.Sprintf("announce is not a byte string, got %T", decoded["announce"]))
@@ -86,10 +86,10 @@ func getAnnouncement(decoded map[string]interface{}) (string, error) {
 	return string(announceStripped), nil
 }
 
-func getInfo(decoded map[string]interface{}) (types.TorrentInfo, error) {
+func GetInfo(decoded map[string]any) (types.TorrentInfo, error) {
 	torrentInfo := types.TorrentInfo{}
 
-	anyInfo, ok := decoded["info"].(map[string]interface{})
+	anyInfo, ok := decoded["info"].(map[string]any)
 	if !ok {
 		return torrentInfo, errors.New("info is not a dictionary")
 	}
@@ -114,7 +114,7 @@ func getInfo(decoded map[string]interface{}) (types.TorrentInfo, error) {
 	}
 
 	// todo: verify this works
-	if files, ok := anyInfo["files"].([]interface{}); ok {
+	if files, ok := anyInfo["files"].([]any); ok {
 		torrentInfo.Files = make([]types.File, len(files))
 		for i, file := range files {
 			torrentInfo.Files[i] = types.File{Path: file.([]string)}

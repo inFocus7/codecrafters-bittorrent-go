@@ -2,15 +2,15 @@ package encoder
 
 import "fmt"
 
-func isList(data interface{}) bool {
-	if _, ok := data.([]interface{}); ok {
+func isList(data any) bool {
+	if _, ok := data.([]any); ok {
 		return true
 	}
 	return false
 }
 
-func encodeList(data interface{}) ([]byte, error) {
-	list, ok := data.([]interface{})
+func encodeList(data any) ([]byte, error) {
+	list, ok := data.([]any)
 	if !ok {
 		return nil, fmt.Errorf("data is not a list")
 	}

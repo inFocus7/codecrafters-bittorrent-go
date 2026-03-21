@@ -8,29 +8,29 @@ import (
 func TestEncodeDictionary(t *testing.T) {
 	tests := []struct {
 		name    string
-		input   interface{}
+		input   any
 		want    []byte
 		wantErr bool
 		errMsg  string
 	}{
 		{
 			name:  "encodes empty dictionary",
-			input: map[string]interface{}{},
+			input: map[string]any{},
 			want:  []byte(`de`),
 		},
 		{
 			name:  "encodes dictionary with one element",
-			input: map[string]interface{}{"foo": "bar"},
+			input: map[string]any{"foo": "bar"},
 			want:  []byte(`d3:foo3:bare`),
 		},
 		{
 			name:  "encodes dictionary with multiple elements",
-			input: map[string]interface{}{"foo": "bar", "baz": 123},
+			input: map[string]any{"foo": "bar", "baz": 123},
 			want:  []byte(`d3:bazi123e3:foo3:bare`),
 		},
 		{
 			name:  "encodes dictionary with nested elements",
-			input: map[string]interface{}{"foo": []interface{}{1, 2, 3}, "bar": map[string]interface{}{"baz": "test"}},
+			input: map[string]any{"foo": []any{1, 2, 3}, "bar": map[string]any{"baz": "test"}},
 			want:  []byte(`d3:bard3:baz4:teste3:fooli1ei2ei3eee`),
 		},
 		{

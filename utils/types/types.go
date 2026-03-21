@@ -339,3 +339,9 @@ func (mp *MagnetParams) ToMetaInfo() (*MetaInfo, error) {
 		},
 	}, nil
 }
+
+type MetadataResponse struct {
+	MsgType   int `json:"msg_type"`
+	Piece     int `json:"piece"`
+	TotalSize int `json:"total_size"`
+}

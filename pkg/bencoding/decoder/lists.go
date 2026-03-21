@@ -7,12 +7,12 @@ import (
 
 // DecodeList decodes a bencoded list
 // It returns the decoded list, the offset to the next character (if any), and an error
-func decodeList(bencodedString string) ([]interface{}, int, error) {
+func decodeList(bencodedString string) ([]any, int, error) {
 	if len(bencodedString) < 2 {
 		return nil, -1, errors.New("invalid list encoding format")
 	}
 
-	output := make([]interface{}, 0)
+	output := make([]any, 0)
 	ptr := 1 // skip the 'l'
 	hasE := false
 	for ptr < len(bencodedString) {

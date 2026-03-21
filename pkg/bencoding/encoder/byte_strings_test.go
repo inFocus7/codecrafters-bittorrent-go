@@ -8,7 +8,7 @@ import (
 func TestEncodeByteStrings(t *testing.T) {
 	tests := []struct {
 		name    string
-		input   interface{}
+		input   any
 		want    []byte
 		wantErr bool
 		errMsg  string

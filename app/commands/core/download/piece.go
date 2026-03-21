@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"time"
 
 	"github.com/codecrafters-io/bittorrent-starter-go/utils/types"
 )
@@ -90,34 +89,6 @@ func GetInitialBitfield(conn net.Conn) error {
 func SendInterest(conn net.Conn) error {
 	message := types.NewPeerMessage(types.Interested, nil)
 	return SendMessage(conn, message)
-}
-
-func WaitForUnchoke(conn net.Conn, timeout time.Duration) error {
-	if timeout <= 0 {
-		timeout = 5 * time.Second
-	}
-
-	timer := time.NewTimer(timeout)
-	defer timer.Stop()
-
-	for {
-		select {
-		case <-timer.C:
-			return fmt.Errorf("timeout waiting for unchoke message")
-		default:
-			msg, err := GetMessage(conn)
-			if err != nil {
-				return err
-			}
-
-			if msg.ID == types.Unchoke {
-				return nil
-			}
-
-			// avoid blowing up server
-			time.Sleep(100 * time.Millisecond)
-		}
-	}
 }
 
 func GetPieceInfo(info *types.MetaInfo, pieceIdx int) ([20]byte, int, error) {
